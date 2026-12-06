@@ -40,14 +40,11 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 环境要求：Windows x64、.NET 10 SDK、.NET Framework 4.8 `csc.exe`、Python 3.13
 
 ```powershell
-# 依赖安装（仅 MDK 验收与测试需要）
-py -3.13 -m pip install PySide6-Essentials Pillow numpy jsonschema UnityPy==1.25.2
+# 依赖安装（仅 MDK 校验打包需要）
+py -3.13 -m pip install PySide6-Essentials Pillow numpy
 
 # 编译自包含 win-x64 主程序并用 VNForge MDK 校验打包
 py -3.13 -B scripts/build_dist.py --vnforge E:\Project\VNForge
-
-# 运行全套像素一致性与 MDK 集成测试
-py -3.13 -B tests/accept.py --vnforge E:\Project\VNForge
 ```
 
 产物输出位置：
@@ -61,7 +58,6 @@ py -3.13 -B tests/accept.py --vnforge E:\Project\VNForge
 | `src/` | Bridge CLI、PSB/PIMG/Unity 解析、CPU 合成与差分切分源码 |
 | `driver/` | 可选 `.NET Framework 4.8` 外置 E-mote 驱动工作进程 |
 | `scripts/build_dist.py` | 自动校验 FreeMote 摘要、编译并调用 VNForge MDK 打包 |
-| `tests/` | 合成二进制样本生成器、像素比对与端到端 MDK 验收套件 |
 | `licenses/` | 上游组件许可证原文与第三方声明 |
 
 ## 许可证与上游致谢
