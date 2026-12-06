@@ -112,7 +112,7 @@ def main():
         record=json.loads(proc.stdout[proc.stdout.index("{"):]);record["tags"]=["立绘","PSB","E-mote","Unity"]
         record["homepage"]="https://github.com/KaffuAlcaid/vnforge-psb-emote";v=record["versions"][0]
         v["download_url"]=record["homepage"]+"/releases/download/v"+v["version"]+"/psb-emote-v"+v["version"]+".zip"
-        v["changelog"]="修复 Unity 同名图集匹配，按容器路径区分角色与服装，支持读取省略类型树的资源。"
+        v["changelog"]="分开提取立绘与事件 CG，默认烘焙表情和状态，支持选择性仿射继承、引用遮罩与滤色等混合，保留可选原始部件导出。"
         registry=DIST/"manifests"/"psb-emote.json";registry.parent.mkdir(exist_ok=True)
         prior=ROOT/"manifests"/"psb-emote.json"
         if prior.is_file():

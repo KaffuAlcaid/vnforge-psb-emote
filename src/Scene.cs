@@ -6,14 +6,15 @@ using FreeMote.Psb;
 
 static class Fields
 {
+    static readonly PsbList EmptyItems=[];
     public static PsbDictionary? D(this PsbDictionary d,string k)=>d[k] as PsbDictionary;
-    public static PsbList L(this PsbDictionary d,string k)=>d[k] as PsbList??[];
+    public static PsbList L(this PsbDictionary d,string k)=>d[k] as PsbList??EmptyItems;
     public static string S(this PsbDictionary d,string k,string def="")=>d[k] is PsbString s?s.Value:d[k] is PsbNumber n?n.ToString():def;
     public static float N(this PsbDictionary d,string k,float def=0)=>d[k] is PsbNumber n?n.AsFloat:d[k] is PsbBool b?(b.Value?1:0):def;
     public static float N(this PsbList l,int i,float def=0)=>i>=0&&i<l.Count&&l[i] is PsbNumber n?n.AsFloat:def;
     public static IEnumerable<PsbDictionary> Rows(this PsbDictionary d,string k)=>d.L(k).OfType<PsbDictionary>();
 }
-sealed partial class Scene(PSB psb,Model model,Output output):IDisposable
+sealed partial class Scene(PSB psb,Model model,Output output,string mode):IDisposable
 {
     PsbDictionary Root=>psb.Objects;
     readonly Dictionary<(string,string),Icon> icons=[];

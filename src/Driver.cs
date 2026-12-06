@@ -33,8 +33,8 @@ sealed partial class Scene
         foreach(var a in new[]{dir,normalized,frame.Width.ToString(),frame.Height.ToString(),(-frame.X-frame.Width/2f).ToString(CultureInfo.InvariantCulture),(-frame.Y-frame.Height/2f).ToString(CultureInfo.InvariantCulture)})pinfo.ArgumentList.Add(a);
         using var p=Process.Start(pinfo)!;var err=p.StandardError.ReadToEndAsync();
         try {
-            Bridge.Log("使用外置 x64 FreeMote.NET / Direct3D 9 渲染命名时间线");
-            output.Frames(model.Character,model.Pose(pose),states.Select(s=>s.Name).ToList(),i=>{
+            Bridge.Note("使用外置 x64 FreeMote.NET / Direct3D 9 渲染命名时间线");
+            output.Frames(model.Character,pose,states.Select(s=>s.Name).ToList(),i=>{
                 var s=states[i];p.StandardInput.WriteLine(JsonSerializer.Serialize(new{track=s.Track??"",diff=s.Diff,time=s.Time}));p.StandardInput.Flush();
                 byte[] pixels=new byte[checked(frame.Width*frame.Height*4)];
                 try{p.StandardOutput.BaseStream.ReadExactly(pixels);}catch(EndOfStreamException){throw new InvalidDataException("驱动未返回完整画面: "+err.GetAwaiter().GetResult());}

@@ -4,9 +4,11 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 
 ## 安装与使用
 
-1. 从 [Releases](https://github.com/KaffuAlcaid/vnforge-psb-emote/releases) 下载 `psb-emote-v<version>.zip`（或在 VNForge「插件市场」直接搜索安装）
+1. 从 [Releases](https://github.com/KaffuAlcaid/vnforge-psb-emote/releases) 下载 `psb-emote-v0.1.2.zip`（已发布版本也可在 VNForge「插件市场」搜索安装）
 2. 打开 VNForge 顶栏「插件 → 已安装 → 从本地 ZIP 安装」选中压缩包并启用
-3. 将包含 `.psb` / `.pimg` / `.mmo` 或 Unity 资源（`AssetBundle` / `.assets`）的目录直接拖入 VNForge 工作台即可加载
+3. 在工作台选择「立绘」或「CG」，将包含 `.psb` / `.pimg` / `.mmo` 或 Unity 资源（`AssetBundle` / `.assets`）的目录直接拖入 VNForge 工作台即可加载
+
+立绘模式识别角色目录和服装名，CG 模式识别事件目录与事件编号。缺乏命名证据时检查背景层或横向画幅，整个输入没有目标类别时才回退。分层事件按事件编号归组，幼年服装保留在同一角色下
 
 ## 支持输入格式
 
@@ -19,7 +21,8 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 ## 渲染与差分规则
 
 - **内置 CPU 渲染（默认，无需系统环境与显卡）**：基于自包含 .NET 10 裁切图集并按原点、父子变换、深度与透明度合成。存在多表情状态时计算 RGBA 四通道差异包围盒：变化区域低于面积阈值则裁切为「身体底图 + 局部替换块（`replace=true`）」，超阈或关闭拆分时保留完整帧
-- **遇网格变形 / 运行时遮罩模型**：无法由静态 CPU 管线完整模拟形变时，自动保留各源部件图层的精确位置与分组输出到工作台供手动拼装
+- **表情与动作**：使用模型的命名表情预设，保留可见状态不同的关键帧。根据实际像素将局部变化与全身变化分组，局部组取共同变化框，整帧组在「状态」内切换。相同像素只保留一个选项。单一可见状态只输出一张图
+- **遮罩与混合**：支持翻转、旋转、缩放和斜切的选择性继承，按引用源的透明度裁切部件，并计算普通、加算、减算、正片叠底和滤色。CG 中与完整画面匹配的黑色取景框按透明开口裁切。动态网格及物理使用静态关键帧近似，不会自动改成散件
 - **可选外置渲染驱动**：支持在插件设置中指定含 `FreeMote.NET.dll`（带 `RenderToBuffer` 接口）与对应 `emotedriver.dll` 的本地 x64 目录，由 `.NET Framework 4.8` 进程通过 Direct3D 9 采样原生时间线（本仓库与发布包均不附带商业驱动 DLL）
 
 ## 插件设置与运行参数
@@ -27,13 +30,14 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 | 配置 / 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `split_faces` | `true` | 开启后提取表情共同变化区域，输出身体底图 + 局部替换块 |
+| `export_raw_parts` | `false` | 仅勾选后导出 Motion/MMO 源部件供手动拼装，默认使用烘焙画布 |
 | `max_diff_percent` | `50` | 允许裁成局部替换块的最大画布面积百分比（`1`–`100`），超出时保留完整帧 |
 | `driver_directory` | 空 | 可选外部 `FreeMote.NET.dll` + `emotedriver.dll` x64 目录，留空使用内置 CPU 渲染 |
 | `timeline` | 空 | 留空采样全部状态，填入完整时间线名称时仅对比默认状态与该时间线 |
 | `entry.timeout` | `600` 秒 | 单次提取超时预算（探测阶段上限 `11.5` 秒） |
 
 > [!TIP]
-> VNForge 对单文件仅按所选文件计算缓存指纹。若需修改同目录的外部 `*_tex###.png` 图集，建议直接拖入模型所在的文件夹以避免命中旧缓存
+> 从 0.1.1 升级后，确认当前设置含“导出原始部件图层”且未勾选。VNForge 对单文件仅按所选文件计算缓存指纹。若需修改同目录的外部 `*_tex###.png` 图集，建议直接拖入模型所在的文件夹以避免命中旧缓存
 
 ## 本地构建与验收
 
@@ -48,7 +52,7 @@ py -3.13 -B scripts/build_dist.py --vnforge E:\Project\VNForge
 ```
 
 产物输出位置：
-- `dist/psb-emote-v<version>.zip`：可分发的标准插件包（含统一 ZIP 时间戳与 SHA-256 校验输出）
+- `dist/psb-emote-v0.1.2.zip`：可分发的标准插件包（含统一 ZIP 时间戳与 SHA-256 校验输出）
 - `dist/manifests/psb-emote.json`：可直接提交给 [VNForge-registry](https://github.com/KaffuAlcaid/VNForge-registry) 的注册表记录
 
 ## 目录结构

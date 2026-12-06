@@ -8,10 +8,6 @@ using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 using AssetsTools.NET.Texture;
 
-sealed record Model(string Name,Func<Stream> Read,Func<string,Bitmap?> Atlas,string? Actor=null,string? Outfit=null) {
-    public string Character=>Actor??Name;
-    public string Pose(string motion)=>Outfit==null||motion==Outfit?motion:Outfit+" / "+motion;
-}
 static class Sources
 {
     const int MaxBytes=256*1024*1024;
@@ -41,7 +37,19 @@ static class Sources
         if(z.ReadByte()!=-1||!Psb(raw,size))throw new InvalidDataException("MDF 中的 PSB 无效");
         return new MemoryStream(raw,false);
     }
-    public static IEnumerable<Model> Models(string input,bool probe,CancellationToken token) {
+    public static IEnumerable<Model> Models(string input,string mode,bool probe,CancellationToken token) {
+        bool any=false,hit=false;
+        foreach(var source in Candidates(input,probe,token)){
+            any=true;var model=source.Named();string? kind=model.PathMode();
+            if(kind==null){using var raw=model.Read();kind=model.StructuralMode(new FreeMote.Psb.PSB(raw,true));}
+            if(kind!=mode)continue;
+            hit=true;yield return model;
+        }
+        if(!any||hit)yield break;
+        if(!probe)Bridge.Note("输入中没有所选类别，已使用其中可识别的模型");
+        foreach(var model in Candidates(input,probe,token))yield return model.Named();
+    }
+    static IEnumerable<Model> Candidates(string input,bool probe,CancellationToken token) {
         var enumOpts=new EnumerationOptions{RecurseSubdirectories=true,MaxRecursionDepth=8,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.Hidden};
         bool directory=Directory.Exists(input);
         var processed=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -60,7 +68,7 @@ static class Sources
                 string f=Path.Combine(root,key+".png");return File.Exists(f)?new Bitmap(f):null;
             }
             if(Match(h,fs.Length)){
-                yield return new Model(name,()=>fs.Length<=MaxBytes?Unwrap(File.ReadAllBytes(p)):throw new InvalidDataException("PSB 超过 256 MiB"),Loose);continue;
+                yield return new Model(name,()=>fs.Length<=MaxBytes?Unwrap(File.ReadAllBytes(p)):throw new InvalidDataException("PSB 超过 256 MiB"),Loose,Container:p);continue;
             }
             bool bun=h.AsSpan().StartsWith("UnityFS\0"u8);
             if(!bun && !(h.Length>=20 && BinaryPrimitives.ReadUInt32BigEndian(h.AsSpan(8)) is >=9 and <=30 &&
@@ -76,7 +84,7 @@ static class Sources
                     var match=UnityIndex.Choose(owner,candidates,v=>v.Asset,key);
                     try{return match.Load();}
                     catch(Exception e) when(e is not OutOfMemoryException && key==Path.GetFileName(key) && File.Exists(Path.Combine(root,key+".png"))) {
-                        Bridge.Log("Unity 图集无法解码，使用同名外置 PNG: "+key,"warn");return Loose(key);
+                        Bridge.Note("部分 Unity 图集使用同名外置 PNG");return Loose(key);
                     }
                 }
                 if(bun) {
@@ -95,7 +103,7 @@ static class Sources
                             if(Match(first,e.DecompressedSize)){
                                 Func<Stream> read=()=>Unwrap(ReadSlice(stream,e.Offset,checked((int)e.DecompressedSize)));
                                 var nameInBundle=Path.GetFileNameWithoutExtension(e.Name);
-                                if(probe)yield return new Model(nameInBundle,read,Loose);
+                                if(probe)yield return new Model(nameInBundle,read,Loose,Container:e.Name);
                                 else rawModels.Add((nameInBundle,e.Name,read));
                             }
                         }
@@ -111,7 +119,7 @@ static class Sources
                         files.Add(am.LoadAssetsFile(sibling,false));processed.Add(sibling);
                     }
                 }
-                if(!probe)index.Index();
+                index.Index();
                 if(!probe)foreach(var af in files)foreach(var ti in af.file.GetAssetsOfType(28)){
                     var rd=af.file.Reader;rd.Position=ti.GetAbsoluteByteOffset(af.file);
                     string key=ReadName(rd,ti.ByteSize);
@@ -125,7 +133,7 @@ static class Sources
                 }
                 foreach(var raw in rawModels){
                     var id=new UnityIndex.Asset(null,0,[raw.Path]);var names=UnityIndex.Identity(raw.Path,raw.Name);
-                    yield return new Model(raw.Name,raw.Read,k=>ResolveAtlas(k,id),names.character,names.costume);
+                    yield return new Model(raw.Name,raw.Read,k=>ResolveAtlas(k,id),names.character,names.costume,raw.Path);
                 }
                 foreach(var af in files.Where(f=>bun||directory||f==files[0]))foreach(var ai in af.file.GetAssetsOfType(49)){
                     token.ThrowIfCancellationRequested();
@@ -136,8 +144,8 @@ static class Sources
                     if(!Match(rd.ReadBytes(Math.Min(512,size)),size))continue;
                     string stem=Path.GetFileName(key);
                     if(stem.EndsWith(".bytes",StringComparison.OrdinalIgnoreCase)||stem.EndsWith(".psb",StringComparison.OrdinalIgnoreCase))stem=Path.GetFileNameWithoutExtension(stem);
-                    var owner=index.Find(af,ai.PathId);var names=UnityIndex.Identity(UnityIndex.ContainerPath(owner,stem),stem);
-                    yield return new Model(stem,()=>Unwrap(ReadSlice(rd.BaseStream,offset,size)),k=>ResolveAtlas(k,owner),names.character,names.costume);
+                    var owner=index.Find(af,ai.PathId);var path=UnityIndex.ContainerPath(owner,stem);var names=UnityIndex.Identity(path,stem);
+                    yield return new Model(stem,()=>Unwrap(ReadSlice(rd.BaseStream,offset,size)),k=>ResolveAtlas(k,owner),names.character,names.costume,path);
                 }
             }finally{am.UnloadAll();}
         }

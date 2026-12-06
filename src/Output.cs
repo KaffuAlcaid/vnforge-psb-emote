@@ -60,6 +60,36 @@ sealed class Output(string dir,string prefix,JsonObject settings)
         }
         Sheet(character,pose,size,layers);Directory.Delete(spool,true);
     }
+    public void Frames(string character,string pose,IReadOnlyList<string> names,BakedGrid grid){
+        var full=new Rectangle(Point.Empty,grid.Size);
+        // Assign by visible changes, not variable names: a costume switch may be encoded as a "fade" track.
+        bool Local(Rectangle rect)=>(long)rect.Width*rect.Height*100<=(long)full.Width*full.Height*Threshold;
+        var local=grid.Unique.Where(i=>i==0||Local(grid.Changes[i])).ToArray();
+        var large=grid.Unique.Where(i=>i!=0&&!Local(grid.Changes[i])).ToArray();
+        var files=new Dictionary<(int,Rectangle),string>();
+        List<(string File,int State,Rectangle Crop)> pending=[];
+        if(Split&&local.Length>1&&large.Length>0){Write(local,pose);Write([0,..large],pose+" / 全身状态");}
+        else Write(grid.Unique.ToArray(),pose);
+        Parallel.ForEach(pending,new ParallelOptions{MaxDegreeOfParallelism=Math.Min(6,Environment.ProcessorCount)},job=>grid.Save(job.File,job.State,job.Crop));
+        void Write(int[] indexes,string title){
+            List<object> layers=[];Rectangle diff=Rectangle.Empty;
+            foreach(var i in indexes)if(!grid.Changes[i].IsEmpty)diff=diff.IsEmpty?grid.Changes[i]:Rectangle.Union(diff,grid.Changes[i]);
+            bool patches=Split&&!diff.IsEmpty&&Local(diff);
+            void Add(int i,string name,string group,Rectangle rect,bool visible,bool replace){
+                if(!files.TryGetValue((i,rect),out var f)){
+                    f=$"layer-{++serial:D6}.png";pending.Add((Path.Combine(dir,f),i,rect));files[(i,rect)]=f;
+                }
+                layers.Add(new{file=prefix+"/"+f,name,group=new[]{group},size=new[]{rect.Width,rect.Height},x=rect.X,y=rect.Y,rank=layers.Count,visible,replace,focus_box=new[]{0,0,rect.Width,rect.Height}});
+            }
+            if(indexes.Length==1)Add(0,"默认","原图",full,true,false);
+            else{
+                if(patches)Add(0,"身体","身体",full,true,false);
+                foreach(int i in indexes)Add(i,names[i],patches?"表情":"状态",patches?diff:full,i==0,patches);
+            }
+            Sheet(character,title,grid.Size,layers);
+        }
+    }
+    public bool RawParts => settings["export_raw_parts"]?.GetValue<bool>()??false;
     public string DriverDirectory => settings["driver_directory"]?.GetValue<string>()??"";
     public string Timeline => settings["timeline"]?.GetValue<string>()??"";
     public string Scratch => dir;

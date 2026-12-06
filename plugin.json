@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "psb-emote",
   "name": "E-mote / PSB 立绘解码器",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "min_api": "1.0",
   "runtime": "bridge",
   "bridge_kind": "decoder",
@@ -40,6 +40,13 @@
       "type": "bool",
       "label": "生成局部表情差分",
       "default": true
+    },
+    {
+      "key": "export_raw_parts",
+      "label": "导出原始部件图层",
+      "type": "bool",
+      "default": false,
+      "description": "保留源部件供手动拼装。默认烘焙为可切换的表情或状态。"
     },
     {
       "key": "max_diff_percent",

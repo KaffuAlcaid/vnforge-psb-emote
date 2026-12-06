@@ -9,6 +9,8 @@ static class Bridge
 {
     public static void Emit(object obj) { Console.WriteLine(JsonSerializer.Serialize(obj)); Console.Out.Flush(); }
     public static void Log(string message, string level="info") => Emit(new {type="log",level,message});
+    static bool noted;
+    public static void Note(string message){if(noted)return;noted=true;Log(message);}
     public static void Progress(int current,int total,string message) => Emit(new {type="progress",current,total,message});
     static int Main(string[] args)
     {
@@ -22,7 +24,7 @@ static class Bridge
             if(args[0]=="probe") {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(11));
                 // Some container decompression calls cannot be interrupted in-process.
-                var check=Task.Run(()=>Sources.Models(input,true,timeout.Token).Any());
+                var check=Task.Run(()=>Sources.Models(input,opts["--mode"],true,timeout.Token).Any());
                 bool match=Task.WhenAny(check,Task.Delay(11500)).GetAwaiter().GetResult()==check && check.GetAwaiter().GetResult();
                 if(match) Emit(new {type="result",matched=true,score=92,label="E-mote / PSB 立绘"});
                 else Emit(new {type="result",matched=false,score=0});
@@ -40,10 +42,10 @@ static class Bridge
                 var writer=new Output(tmp,assets,settings);
                 Log(writer.DriverDirectory==""?"使用 FreeMote 和内置 CPU 渲染器":"使用 FreeMote，已选择外置驱动");
                 int n=0;
-                foreach(var model in Sources.Models(input,false,default)) {
+                foreach(var model in Sources.Models(input,opts["--mode"],false,default)) {
                     Progress(n,0,model.Actor==null?model.Name:model.Actor+" / "+model.Outfit);
                     using var raw=model.Read(); var psb=new PSB(raw,true);
-                    using var scene=new Scene(psb,model,writer);
+                    using var scene=new Scene(psb,model,writer,model.PathMode()??model.StructuralMode(psb));
                     scene.Export(); n++;
                 }
                 if(writer.Sheets.Count==0)throw new InvalidDataException("未找到可解码的角色或图层。");
