@@ -1,32 +1,70 @@
-# E-mote / PSB 立绘解码器
+# vnforge-psb-emote
 
-VNForge Bridge decoder v1，插件 ID `psb-emote`，版本 0.1.1。将 `psb-emote-v0.1.1.zip` 交给 VNForge 的本地插件安装器。内置渲染在 Windows x64 上离线工作，使用自包含 .NET 10，不依赖系统 Python、显卡或游戏驱动。
+VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），基于 FreeMote 与 AssetsTools.NET 实现 `.psb` / `.pimg` / `.mmo` 及 Unity 资源内嵌 PSB 的解析、图层合成与表情矩形差分提取
 
-| 输入 | 内置处理 |
-| --- | --- |
-| PSB v2 至 v4，含 zlib MDF 外壳 | FreeMote 读取对象树、资源和索引。Motion 的 `object/motion/layer`、MMO 的 `objectChildren/layerChildren` 提供坐标、父子关系与时间线。支持内嵌位图和同目录的 `模型名_tex000.png` 等外置图集。 |
-| PIMG | 以 `layer_id` 关联嵌入资源，保留画布尺寸、图层坐标、可见性、不透明度和分组。普通 PNG 和 FreeMote 可读取的 TLG 可作为层图像。 |
-| UnityFS、Unity serialized .assets、散件目录 | 按对象表检查 TextAsset 的脚本字节；识别容器内独立 PSB 条目。通过 AssetBundle 或 ResourceManager 的完整路径和对象引用关联 Texture2D，优先使用模型同目录的图集。角色目录、服装和姿态分别保留；路径没有角色信息时使用模型名。省略类型树的资源由随包内嵌的 Unity 类型数据库读取。支持压缩块、内嵌纹理和可定位的资源流。不根据包名猜测命中。 |
+## 安装与使用
 
-内置管线先裁出每个图集部件，再根据纹理原点、帧原点、父级变换、图层深度和透明度合成。在同一画布上枚举根姿态、动作关键帧和命名时间线，用四个 RGBA 通道比较每帧与默认帧，取所有变化像素的共同包围矩形。只有矩形足够小时才生成身体底图和局部替换块。关闭拆分或超过阈值时，各状态保留为完整图像。替换块可以清除原图中已经消失的像素。变化区域可能是手或衣服，插件不会根据位置猜测人脸。
+1. 从 [Releases](https://github.com/KaffuAlcaid/vnforge-psb-emote/releases) 下载 `psb-emote-v<version>.zip`（或在 VNForge「插件市场」直接搜索安装）
+2. 打开 VNForge 顶栏「插件 → 已安装 → 从本地 ZIP 安装」选中压缩包并启用
+3. 将包含 `.psb` / `.pimg` / `.mmo` 或 Unity 资源（`AssetBundle` / `.assets`）的目录直接拖入 VNForge 工作台即可加载
 
-网格变形、选择性仿射继承、运行时遮罩等无法由当前 CPU 管线完整重现时，输出可编辑的**源部件图层**，保留图集裁剪、关键帧位置和分组，并在日志中说明限制。这些图层适合重新组合，不代表游戏运行时最终画面。内置渲染按静态关键状态采样，不模拟连续物理、随机眨眼或语音口型。只有游戏所用的编译格式、纹理编码和运行时相容，才可能重现该游戏的全部效果。当前不支持任意密钥加密的数据、跨任意 Unity 包的引用搜索、PIMG 特殊混合或带隔离透明度的文件夹。
+## 支持输入格式
 
-可选渲染设置接受作者自己提供的 x64 驱动目录，其中应同时包含 `FreeMote.NET.dll`（有 `RenderToBuffer` 的版本）和与之匹配的 `emotedriver.dll`。该模式在独立的 .NET Framework 4.8 工作进程中使用 Direct3D 9，先将外部图集关联回 PSB，再采样驱动时间线。插件不附带这两个 DLL；`emoteplayer.dll` 不是此接口的替代品。外置模式需要可创建 Direct3D 9 HAL 的桌面会话，设备不可用时会报告原因并停止，不会生成空白结果。清空驱动目录即可返回内置管线。可在设置中填写一个完整时间线名称来限制采样。
+| 输入类型 | 处理方式 | 约束与限制 |
+| --- | --- | --- |
+| **PSB v2–v4 / MDF** | 解析对象树、`object/motion/layer` 与 `objectChildren/layerChildren` 坐标、父子变换及时间线，支持内嵌位图与同目录 `*_tex###.png` 外置图集 | 不支持未知加密密钥数据。单个 PSB 上限 256 MiB |
+| **PIMG** | 按 `layer_id` 关联图层资源，还原画布尺寸、坐标、可见性、透明度与分组，图像支持 PNG 与未加密 TLG | 特殊混合模式回退常规合成 |
+| **Unity 资源（UnityFS / `.assets`）** | 扫描 `TextAsset` 字节与 `AssetBundle` / `ResourceManager` 的 `m_Container` 完整路径，按同目录路径配对 `Texture2D` 并区分角色与服装 | 省略类型树的资源由内嵌类型数据库读取。超大 LZMA 整包建议先拆出再打开 |
 
-**外置图集与缓存。** VNForge v1 对单文件输入只记录所选文件的元数据。若会替换外置图集，应选择包含模型和图集的小目录；仅选择 PSB 时，替换旁边的 PNG 不会让宿主缓存自动失效。大型目录的宿主指纹也有抽样上限。Bridge 的探测预算为 11.5 秒，单个 PSB 数据上限为 256 MiB，超大整包 LZMA 建议先解包。宿主提取超时为 240 秒。
+## 渲染与差分规则
 
-构建和验收（源码仓库根目录）：
+- **内置 CPU 渲染（默认，无需系统环境与显卡）**：基于自包含 .NET 10 裁切图集并按原点、父子变换、深度与透明度合成。存在多表情状态时计算 RGBA 四通道差异包围盒：变化区域低于面积阈值则裁切为「身体底图 + 局部替换块（`replace=true`）」，超阈或关闭拆分时保留完整帧
+- **遇网格变形 / 运行时遮罩模型**：无法由静态 CPU 管线完整模拟形变时，自动保留各源部件图层的精确位置与分组输出到工作台供手动拼装
+- **可选外置渲染驱动**：支持在插件设置中指定含 `FreeMote.NET.dll`（带 `RenderToBuffer` 接口）与对应 `emotedriver.dll` 的本地 x64 目录，由 `.NET Framework 4.8` 进程通过 Direct3D 9 采样原生时间线（本仓库与发布包均不附带商业驱动 DLL）
+
+## 插件设置与运行参数
+
+| 配置 / 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `split_faces` | `true` | 开启后提取表情共同变化区域，输出身体底图 + 局部替换块 |
+| `max_diff_percent` | `50` | 允许裁成局部替换块的最大画布面积百分比（`1`–`100`），超出时保留完整帧 |
+| `driver_directory` | 空 | 可选外部 `FreeMote.NET.dll` + `emotedriver.dll` x64 目录，留空使用内置 CPU 渲染 |
+| `timeline` | 空 | 留空采样全部状态，填入完整时间线名称时仅对比默认状态与该时间线 |
+| `entry.timeout` | `600` 秒 | 单次提取超时预算（探测阶段上限 `11.5` 秒） |
+
+> [!TIP]
+> VNForge 对单文件仅按所选文件计算缓存指纹。若需修改同目录的外部 `*_tex###.png` 图集，建议直接拖入模型所在的文件夹以避免命中旧缓存
+
+## 本地构建与验收
+
+环境要求：Windows x64、.NET 10 SDK、.NET Framework 4.8 `csc.exe`、Python 3.13
 
 ```powershell
-py -3.13 -m pip install PySide6-Essentials Pillow numpy
-py -3.13 scripts/build_dist.py --vnforge E:\Project\VNForge
-py -3.13 -m pip install jsonschema UnityPy==1.25.2
-py -3.13 tests/accept.py --vnforge E:\Project\VNForge
+# 依赖安装（仅 MDK 验收与测试需要）
+py -3.13 -m pip install PySide6-Essentials Pillow numpy jsonschema UnityPy==1.25.2
+
+# 编译自包含 win-x64 主程序并用 VNForge MDK 校验打包
+py -3.13 -B scripts/build_dist.py --vnforge E:\Project\VNForge
+
+# 运行全套像素一致性与 MDK 集成测试
+py -3.13 -B tests/accept.py --vnforge E:\Project\VNForge
 ```
 
-构建需要 .NET 10 SDK、Windows .NET Framework 4.8 自带的 x64 C# 编译器和 Python 3.13。构建脚本校验上游 FreeMote 4.9.0 ZIP 的 SHA-256，只把用到的托管程序集编入主 EXE。可通过 `--nuget-source` 指定已准备的本地 NuGet 源。插件目录是 `dist/psb-emote/`；若旧目录受另一个 Windows 账户的 ACL 保护，构建脚本会保留它并输出到 `dist/psb-emote-v<版本>/`。MDK 打出的 ZIP 在 `dist/`，本次包的注册表示例在 `dist/manifests/`。发布前用真实仓库地址替换 `YOUR_ACCOUNT`。所有 MDK 命令使用宿主源码的临时副本；测试从最终 ZIP 解包执行，并在结束后删除样本、宿主副本和缓存。
+产物输出位置：
+- `dist/psb-emote-v<version>.zip`：可分发的标准插件包（含统一 ZIP 时间戳与 SHA-256 校验输出）
+- `dist/manifests/psb-emote.json`：可直接提交给 [VNForge-registry](https://github.com/KaffuAlcaid/VNForge-registry) 的注册表记录
 
-源码分布在 `src/`（Bridge、PSB/Unity 读取、CPU 合成与差分）、`driver/`（可选驱动工作进程）、`tests/`（自行生成的 PSB/PIMG/MMO 与 UnityFS 样本及 MDK 验收）。测试使用独立的 Pillow 预期图逐像素比较。
+## 目录结构
 
-**许可证。** 本插件采用 CC BY-NC-SA 4.0，见 LICENSE。FreeMote 4.9.0 作者 Ulysses Wu，源自 https://github.com/UlyssesWu/FreeMote/releases/tag/v4.9.0 。其非商业及相同方式共享要求、作者对部分输出的说明和上游第三方声明见 `licenses/FreeMote.txt`；它不是 MIT 组件。Unity 类型数据库取自 UnityPy 固定版本，构建时校验 SHA-256，见 `licenses/UnityPy.txt`。AssetsTools.NET、AssetRipper.TextureDecoder、SharpZipLib、RecyclableMemoryStream 及微软运行库按各自随附条款分发。商业 E-mote 运行时、游戏数据和用真实游戏生成的图像均不在发布包中。
+| 路径 | 用途 |
+| --- | --- |
+| `src/` | Bridge CLI、PSB/PIMG/Unity 解析、CPU 合成与差分切分源码 |
+| `driver/` | 可选 `.NET Framework 4.8` 外置 E-mote 驱动工作进程 |
+| `scripts/build_dist.py` | 自动校验 FreeMote 摘要、编译并调用 VNForge MDK 打包 |
+| `tests/` | 合成二进制样本生成器、像素比对与端到端 MDK 验收套件 |
+| `licenses/` | 上游组件许可证原文与第三方声明 |
+
+## 许可证与上游致谢
+
+- 本插件基于 FreeMote 分发要求采用 [CC BY-NC-SA 4.0](LICENSE)（禁止商业用途，衍生作品需采用相同许可共享）
+- 感谢 [UlyssesWu/FreeMote](https://github.com/UlyssesWu/FreeMote)（v4.9.0，CC BY-NC-SA 4.0）、AssetsTools.NET、AssetRipper.TextureDecoder、SharpZipLib 与 UnityPy 类型数据库。商业 E-mote 运行时与游戏素材均不在本仓库及发行包内
