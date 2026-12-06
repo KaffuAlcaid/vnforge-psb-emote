@@ -4,7 +4,7 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 
 ## 安装与使用
 
-1. 从 [Releases](https://github.com/KaffuAlcaid/vnforge-psb-emote/releases) 下载 `psb-emote-v0.1.3.zip`（已发布版本也可在 VNForge「插件市场」搜索安装）
+1. 从 [Releases](https://github.com/KaffuAlcaid/vnforge-psb-emote/releases) 下载 `psb-emote-v0.1.4.zip`（已发布版本也可在 VNForge「插件市场」搜索安装）
 2. 打开 VNForge 顶栏「插件 → 已安装 → 从本地 ZIP 安装」选中压缩包并启用
 3. 在工作台选择「立绘」或「CG」，将包含 `.psb` / `.pimg` / `.mmo` 或 Unity 资源（`AssetBundle` / `.assets`）的目录直接拖入 VNForge 工作台即可加载
 
@@ -38,7 +38,7 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 | `entry.timeout` | `600` 秒 | 单次提取超时预算（探测阶段上限 `11.5` 秒） |
 
 > [!TIP]
-> 若从 0.1.2 升级后仍看到缺腿的旧图，请清除对应项目中本插件的立绘缓存后重新打开游戏目录。VNForge v1 的缓存指纹不含插件版本
+> 若从旧版本升级后仍看到缺腿或裙摆遮挡的旧图，请清除对应项目中本插件的立绘缓存后重新打开游戏目录。VNForge v1 的缓存指纹不含插件版本
 >
 > 从 0.1.1 升级后，确认当前设置含“导出原始部件图层”且未勾选。VNForge 对单文件仅按所选文件计算缓存指纹。若需修改同目录的外部 `*_tex###.png` 图集，建议直接拖入模型所在的文件夹以避免命中旧缓存
 
@@ -55,7 +55,7 @@ py -3.13 -B scripts/build_dist.py --vnforge E:\Project\VNForge
 ```
 
 产物输出位置：
-- `dist/psb-emote-v0.1.3.zip`：可分发的标准插件包（含统一 ZIP 时间戳与 SHA-256 校验输出）
+- `dist/psb-emote-v0.1.4.zip`：可分发的标准插件包（含统一 ZIP 时间戳与 SHA-256 校验输出）
 - `dist/manifests/psb-emote.json`：可直接提交给 [VNForge-registry](https://github.com/KaffuAlcaid/VNForge-registry) 的注册表记录
 
 ## 目录结构

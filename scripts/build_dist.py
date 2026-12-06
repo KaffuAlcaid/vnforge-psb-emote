@@ -112,7 +112,7 @@ def main():
         record=json.loads(proc.stdout[proc.stdout.index("{"):]);record["tags"]=["立绘","PSB","E-mote","Unity"]
         record["homepage"]="https://github.com/KaffuAlcaid/vnforge-psb-emote";v=record["versions"][0]
         v["download_url"]=record["homepage"]+"/releases/download/v"+v["version"]+"/psb-emote-v"+v["version"]+".zip"
-        v["changelog"]="修复空关键帧分组阻断子层导致的立绘缺腿，保留表情、手势及配件的显示时序。"
+        v["changelog"]="按节点树前序处理同深度部件叠加，修复部分模型裙摆等前层部件被下半身遮挡问题，对齐原生播放器绘制顺序。"
         registry=DIST/"manifests"/"psb-emote.json";registry.parent.mkdir(exist_ok=True)
         prior=ROOT/"manifests"/"psb-emote.json"
         if prior.is_file():

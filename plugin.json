@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "psb-emote",
   "name": "E-mote / PSB 立绘解码器",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "min_api": "1.0",
   "runtime": "bridge",
   "bridge_kind": "decoder",

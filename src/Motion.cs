@@ -31,7 +31,6 @@ sealed partial class Scene
     readonly HashSet<string> complex=[];
     readonly Dictionary<PsbDictionary,PsbDictionary[]> children=[];
     readonly Dictionary<PsbDictionary,int[]> transforms=[];
-    readonly Dictionary<(PsbDictionary Motion,PsbList? Order),Dictionary<PsbDictionary,int>> priorities=[];
     readonly Dictionary<PsbDictionary,int> inheritance=[];
     static readonly (string,int)[] InheritFlags=[("inheritFlipX",4),("inheritFlipY",8),("inheritAngle",16),("inheritZoomX",32),("inheritZoomY",64),("inheritSlantX",128),("inheritSlantY",256)];
     static readonly int[] DefaultOrder=[0,3,2,1];
@@ -159,14 +158,8 @@ sealed partial class Scene
             return hi>lo?(Math.Clamp(vars.GetValueOrDefault(bind.S("id")),lo,hi)-lo)*bind.N("division",hi-lo)/(hi-lo):fallback;
         }
         time=BoundTime(motion,time);
-        var priority=motion.Rows("priority").LastOrDefault(f=>f.N("time")<=time)?.L("content");
-        if(!priorities.TryGetValue((motion,priority),out var order)){
-            priorities[(motion,priority)]=order=[];
-            if(priority!=null){var seq=Tree(motion).ToArray();int rank=0;foreach(var n in priority.OfType<PsbNumber>())if((uint)n.AsInt<(uint)seq.Length)order[seq[n.AsInt]]=rank++;}
-        }
-        var direct=new List<(PsbDictionary Layer,Action Render)>();
+        // Native motionplayer/emoteplayer emit items in tree preorder, so Z-ties follow node order rather than PSB priority lists.
         Visit(motion,matrix,depth,opacity,path,startParts,startClip);
-        foreach(var item in direct.OrderBy(x=>order.GetValueOrDefault(x.Layer,int.MaxValue)))item.Render();
         stack.Remove(id);
         void Visit(PsbDictionary parent,Matrix3x2 inherited,float pz,int pa,string currentPath,Parts parentParts,ClipMask? clip){
             int ix=0;
@@ -214,13 +207,13 @@ sealed partial class Scene
                 if(a>0&&c.N("easing")!=0)complex.Add("非线性补间");
                 var z=pz+Coord(2);var src=c.S("src");var icon=c.S("icon");var parts=src.Split('/');
                 if(Reference(c) is {} linked){
-                    direct.Add((l,()=>Walk(linked,time+(c.D("motion")?.N("timeOffset")??0),vars,m,z,alpha,label,stack,items,combined,active)));
+                    Walk(linked,time+(c.D("motion")?.N("timeOffset")??0),vars,m,z,alpha,label,stack,items,combined,active);
                 }else {
                     if(parts.Length==3&&parts[0]=="src"){src=parts[1];icon=parts[2];}
                     if(sources.ContainsKey(src)&&icon!=""){
                         var asset=Get(src,icon);var dest=Matrix3x2.CreateTranslation(-asset.Ox-V("ox"),-asset.Oy-V("oy"))*m;
                         int blend=(int)c.N("bm")&15;
-                        if(alpha>0&&blend!=6)direct.Add((l,()=>items.Add(new(label,asset,dest,z,alpha,blend,active))));
+                        if(alpha>0&&blend!=6)items.Add(new(label,asset,dest,z,alpha,blend,active));
                     }else if(src!=""&&src!="blank"&&src!="layout"&&!src.StartsWith("blank/")){
                         if(src.StartsWith("shape/"))complex.Add("形状遮罩");else throw new InvalidDataException("未知部件引用: "+src+"/"+icon);
                     }
