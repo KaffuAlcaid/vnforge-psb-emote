@@ -4,7 +4,7 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 
 ## 安装与使用
 
-1. 从 [Releases](https://github.com/KaffuAlcaid/vnforge-psb-emote/releases) 下载 `psb-emote-v0.1.2.zip`（已发布版本也可在 VNForge「插件市场」搜索安装）
+1. 从 [Releases](https://github.com/KaffuAlcaid/vnforge-psb-emote/releases) 下载 `psb-emote-v0.1.3.zip`（已发布版本也可在 VNForge「插件市场」搜索安装）
 2. 打开 VNForge 顶栏「插件 → 已安装 → 从本地 ZIP 安装」选中压缩包并启用
 3. 在工作台选择「立绘」或「CG」，将包含 `.psb` / `.pimg` / `.mmo` 或 Unity 资源（`AssetBundle` / `.assets`）的目录直接拖入 VNForge 工作台即可加载
 
@@ -21,6 +21,7 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 ## 渲染与差分规则
 
 - **内置 CPU 渲染（默认，无需系统环境与显卡）**：基于自包含 .NET 10 裁切图集并按原点、父子变换、深度与透明度合成。存在多表情状态时计算 RGBA 四通道差异包围盒：变化区域低于面积阈值则裁切为「身体底图 + 局部替换块（`replace=true`）」，超阈或关闭拆分时保留完整帧
+- **空关键帧**：当前层没有可绘制内容时，子层继续使用上级坐标，按自己的关键帧决定是否显示。腿部、手势和配件各自切换，已经结束的图像不会残留
 - **表情与动作**：使用模型的命名表情预设，保留可见状态不同的关键帧。根据实际像素将局部变化与全身变化分组，局部组取共同变化框，整帧组在「状态」内切换。相同像素只保留一个选项。单一可见状态只输出一张图
 - **遮罩与混合**：支持翻转、旋转、缩放和斜切的选择性继承，按引用源的透明度裁切部件，并计算普通、加算、减算、正片叠底和滤色。CG 中与完整画面匹配的黑色取景框按透明开口裁切。动态网格及物理使用静态关键帧近似，不会自动改成散件
 - **可选外置渲染驱动**：支持在插件设置中指定含 `FreeMote.NET.dll`（带 `RenderToBuffer` 接口）与对应 `emotedriver.dll` 的本地 x64 目录，由 `.NET Framework 4.8` 进程通过 Direct3D 9 采样原生时间线（本仓库与发布包均不附带商业驱动 DLL）
@@ -37,6 +38,8 @@ VNForge 外部 Bridge 解码插件（ID：`psb-emote`，Bridge API `v1.0`），�
 | `entry.timeout` | `600` 秒 | 单次提取超时预算（探测阶段上限 `11.5` 秒） |
 
 > [!TIP]
+> 若从 0.1.2 升级后仍看到缺腿的旧图，请清除对应项目中本插件的立绘缓存后重新打开游戏目录。VNForge v1 的缓存指纹不含插件版本
+>
 > 从 0.1.1 升级后，确认当前设置含“导出原始部件图层”且未勾选。VNForge 对单文件仅按所选文件计算缓存指纹。若需修改同目录的外部 `*_tex###.png` 图集，建议直接拖入模型所在的文件夹以避免命中旧缓存
 
 ## 本地构建与验收
@@ -52,7 +55,7 @@ py -3.13 -B scripts/build_dist.py --vnforge E:\Project\VNForge
 ```
 
 产物输出位置：
-- `dist/psb-emote-v0.1.2.zip`：可分发的标准插件包（含统一 ZIP 时间戳与 SHA-256 校验输出）
+- `dist/psb-emote-v0.1.3.zip`：可分发的标准插件包（含统一 ZIP 时间戳与 SHA-256 校验输出）
 - `dist/manifests/psb-emote.json`：可直接提交给 [VNForge-registry](https://github.com/KaffuAlcaid/VNForge-registry) 的注册表记录
 
 ## 目录结构

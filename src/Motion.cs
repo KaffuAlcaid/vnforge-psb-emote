@@ -175,7 +175,12 @@ sealed partial class Scene
                 if(l.N("exportSelf",1)==0)continue;
                 float t=BoundTime(l,time);
                 var (c,next,a)=Sample(l,t);
-                if(c==null){if(l.L("frameList").Count==0)Visit(l,inherited,pz,pa,label,parentParts,clip);continue;}
+                if(c==null){
+                    // A null key draws nothing here. Children still sample their own tracks
+                    // in the inherited coordinate space, without the previous local transform.
+                    if(Children(l).Length!=0)Visit(l,inherited,pz,pa,label,parentParts,clip);
+                    continue;
+                }
                 float V(string k,float def=0){float v=c.N(k,def);return v+((next?.N(k,def)??v)-v)*a;}
                 var coord=c.L("coord");var nextCoord=a!=0?next?.L("coord"):null;
                 float Coord(int i){var v=coord.N(i);return v+((nextCoord?.N(i)??v)-v)*a;}
@@ -220,7 +225,10 @@ sealed partial class Scene
                         if(src.StartsWith("shape/"))complex.Add("形状遮罩");else throw new InvalidDataException("未知部件引用: "+src+"/"+icon);
                     }
                 }
-                Visit(l,m,z,alpha,label,combined,active);
+                // inheritParent makes this layer transparent to its children's transforms and opacity.
+                if(l.N("inheritParent",(mask&0x00400000)!=0?1:0)!=0)
+                    Visit(l,inherited,pz,pa,label,parentParts,active);
+                else Visit(l,m,z,alpha,label,combined,active);
             }
         }
     }
