@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "psb-emote",
+  "name": "E-mote / PSB 立绘解码器",
+  "version": "0.1.1",
+  "min_api": "1.0",
+  "runtime": "bridge",
+  "bridge_kind": "decoder",
+  "entry": {
+    "command": [
+      "bin/vnforge-psb-emote.exe"
+    ],
+    "timeout": 600
+  },
+  "asset_modes": [
+    "sprite",
+    "cg"
+  ],
+  "author": "psb-emote contributors",
+  "description": "从 PSB 部件、PIMG 图层及 Unity 资源生成可编辑立绘。",
+  "license": "CC-BY-NC-SA-4.0",
+  "match": {
+    "extensions": [
+      ".psb",
+      ".pimg",
+      ".mmo",
+      ".bytes",
+      ".assets",
+      ".bundle",
+      ".unity3d",
+      ".assetbundle"
+    ],
+    "globs": [
+      "*"
+    ]
+  },
+  "settings": [
+    {
+      "key": "split_faces",
+      "type": "bool",
+      "label": "生成局部表情差分",
+      "default": true
+    },
+    {
+      "key": "max_diff_percent",
+      "type": "int",
+      "label": "允许裁成差分的最大画布面积百分比",
+      "description": "超过此比例时保留整帧。范围 1 至 100。",
+      "default": 50
+    },
+    {
+      "key": "driver_directory",
+      "label": "可选 FreeMote.NET x64 驱动目录",
+      "type": "dir",
+      "default": "",
+      "description": "只在明确填写时使用其中的 FreeMote.NET.dll 和 emotedriver.dll；留空使用内置渲染器。"
+    },
+    {
+      "key": "timeline",
+      "type": "string",
+      "label": "指定命名时间线",
+      "default": "",
+      "description": "留空导出全部；填写完整名称时只比较默认状态与该时间线。"
+    }
+  ]
+}
